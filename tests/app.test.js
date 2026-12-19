@@ -286,3 +286,34 @@ test("収録曲の欠損は停止", async () => {
     existing(async () => ({ items: [{ item: null }], total: 1 }), id),
   );
 });
+
+for (const [label, corrupt] of Object.entries({
+  "破損JSON": () => "{",
+  "配列": () => "[]",
+  "null": () => "null",
+  "未来日時": s => JSON.stringify({...s, time: Date.now() + 60000}),
+  "日時の型": s => JSON.stringify({...s, time: {toString: 0}}),
+  "stateの型": s => JSON.stringify({...s, state: [s.state]}),
+  "verifierの型": s => JSON.stringify({...s, verifier: true}),
+  "短いverifier": s => JSON.stringify({...s, verifier: "a"}),
+  "下書きの型": s => JSON.stringify({...s, draft: {raw: []}}),
+})) {
+  test("破損データを消費後に再接続できる " + label, async () => {
+    let data;
+    const store = {
+      setItem: (_, v) => (data = v),
+      getItem: () => data,
+      removeItem: () => (data = null),
+    };
+    async function start() {
+      const params = new URL(await begin(store, {raw: "A - B"})).searchParams;
+      params.set("code", "fake");
+      return params;
+    }
+    const params = await start();
+    data = corrupt(JSON.parse(data));
+    assert.deepEqual(consume(store, params), {invalid: true});
+    assert.equal(data, null);
+    assert.ok(consume(store, await start()).grant);
+  });
+}

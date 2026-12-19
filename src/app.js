@@ -35,7 +35,7 @@ function screen(step) {
   const id = ["input", "review", "summary", "summary"][step];
   for (const section of $("work").children) section.hidden = section.id !== id;
   document
-    .querySelectorAll("li")
+    .querySelectorAll("nav li")
     .forEach((li, i) =>
       i === step
         ? li.setAttribute("aria-current", "step")
@@ -243,6 +243,15 @@ function report() {
     element("br", ""),
     d.description || "",
   );
+  $("recovery").hidden = !plan.error;
+  if (plan.error) {
+    const next = plan.id
+      ? "入力に戻り、未登録の曲だけを残して、上記の既存プレイリストに追加してください。"
+      : plan.unknown
+        ? "Spotify で作成済みか確認してください。作成済みならそのリストに追加し、確認できない間は再作成しないでください。"
+        : "作成に失敗しました。原因を解消してから入力に戻ってください。";
+    $("action").textContent = plan.error + "。" + next;
+  }
   const tally = {};
   const items = plan.rows.map((r) => {
     tally[r.result] = (tally[r.result] || 0) + 1;
@@ -358,7 +367,7 @@ run(async () => {
   if (sessionStorage.getItem(marker))
     notice("前回の登録結果を Spotify で確認してください");
   if (!supported) return;
-  const { draft, grant } = consume(sessionStorage, params);
+  const { draft, grant, invalid } = consume(sessionStorage, params);
   if (draft) {
     for (const key of ["raw", "name", "description"])
       $(key).value = draft[key] || "";
@@ -367,6 +376,6 @@ run(async () => {
   if (grant) {
     await auth.exchange(grant);
     notice("接続しました。曲を照合してください。");
-  } else if (draft || params.size)
+  } else if (invalid || draft || params.size)
     throw Error("認証が中断されたか期限切れです。再接続してください");
 });

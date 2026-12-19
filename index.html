@@ -78,6 +78,7 @@
           <p>
             出典：Spotify
             ・リンクから曲を確認できます。検索欄の変更は元の入力に影響しません。
+            検索候補は最大5件です。目的の曲がない場合は、アーティスト名や曲名に正式名称・バージョン名を入れて再検索してください。
           </p>
           <div id="rows"></div>
           <h2>登録先</h2>
@@ -109,6 +110,16 @@
         <section hidden id="summary">
           <h2 id="heading"></h2>
           <p id="destination"></p>
+          <div id="recovery" hidden>
+            <strong>再登録の前に</strong>
+            <p id="action"></p>
+            <ul>
+              <li>成功：登録済みです。再送しないでください。</li>
+              <li>失敗：原因を解消してから再送できます。</li>
+              <li>結果不明：Spotify で末尾と曲順を確認し、未登録と確認できた曲だけ再送してください。</li>
+              <li>未送信：まだ送っていません。前の曲の登録状況を確認後に送信できます。</li>
+            </ul>
+          </div>
           <div id="results"></div>
           <button id="copy">一覧をコピー</button>
           <label id="consent"

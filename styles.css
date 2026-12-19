@@ -30,7 +30,7 @@ header .bar {
 .brand,
 .hero,
 ol,
-li {
+nav li {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -176,14 +176,14 @@ ol {
   font-weight: 600;
   font-size: 14px;
 }
-li {
+nav li {
   flex: auto;
   white-space: nowrap;
 }
-li:last-child {
+nav li:last-child {
   flex: none;
 }
-li:before {
+nav li:before {
   counter-increment: step;
   content: counter(step);
   border: 1px solid #454946;
@@ -192,7 +192,7 @@ li:before {
   text-align: center;
   line-height: 26px;
 }
-li:not(:last-child):after {
+nav li:not(:last-child):after {
   content: "";
   height: 1px;
   background: var(--line);
@@ -287,11 +287,11 @@ footer {
     letter-spacing: 2px;
   }
   ol,
-  li {
+  nav li {
     gap: 4px;
     font-size: 12px;
   }
-  li:before {
+  nav li:before {
     width: 19px;
     line-height: 19px;
   }

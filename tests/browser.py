@@ -11,10 +11,11 @@ TRACK = dict(id=ID, uri='spotify:track:'+ID, type='track', name='CULT',
              artists=[dict(name='DUSTCELL')], album=dict(name='<img src=x>'))
 
 
-def check(browser, width, append):
+def check(browser, width, append, failure=None):
+    change = None
     page = browser.new_page(viewport={'width': width, 'height': 900},
                             service_workers='block', permissions=['clipboard-write','clipboard-read'])
-    page.set_default_timeout(12000)
+    page.set_default_timeout(30000 if failure else 12000)
     errors, writes = [], []
     page.on('pageerror', lambda e: errors.append(str(e)))
 
@@ -34,13 +35,16 @@ def check(browser, width, append):
         if url.hostname == 'api.spotify.com':
             if req.method == 'POST':
                 writes.append((url.path,req.post_data_json))
+                if failure and len(writes) == 2:
+                    return r.fulfill(status=failure, json={})
                 return r.fulfill(json=dict(id=ID,snapshot_id='s'))
             if url.path == '/v1/me':
                 return r.fulfill(json={'id':'me'})
             if url.path == '/v1/me/playlists':
-                return r.fulfill(json=dict(items=[dict(id=ID,owner=dict(id='me'),public=False,name='test')],total=1))
+                return r.fulfill(json=dict(items=[dict(id=ID,owner=dict(id='me'),snapshot_id='new' if change == 'snapshot' else 's',public=False,name='test')],total=1))
             if url.path.endswith('/items'):
-                return r.fulfill(json=dict(items=[],total=0))
+                items = [dict(item=TRACK)] if change == 'items' else []
+                return r.fulfill(json=dict(items=items,total=len(items)))
             if url.path == '/v1/search':
                 return r.fulfill(json=dict(tracks=dict(items=[TRACK],total=1)))
             if url.path == '/v1/tracks/'+ID:
@@ -55,6 +59,8 @@ def check(browser, width, append):
     layout()
     page.screenshot(path=f'/tmp/chappy-{width}.png', full_page=True)
     raw = 'DUSTCELL - CULT\n'+TRACK['uri']+'\ninvalid'
+    if failure:
+        raw = '\n'.join(['DUSTCELL - CULT'] * 201)
     page.fill('#raw',raw)
     page.click('#login')
     page.wait_for_selector('#login:has-text("ログアウト")')
@@ -67,6 +73,27 @@ def check(browser, width, append):
         page.press('#find','Enter')
     page.wait_for_selector("#notice:has-text('照合が終了')")
     page.wait_for_selector('#rows input[type=radio]:checked')
+    assert '最大5件' in page.inner_text('#review')
+    if failure:
+        page.select_option('#mode','existing')
+        page.select_option('#lists',ID)
+        page.check('#allow')
+        page.click('#check')
+        page.check('#ack')
+        page.click('#send')
+        page.wait_for_selector('#heading:has-text("登録結果")')
+        assert len(writes) == 2
+        results = page.locator('#results article span').all_text_contents()
+        status = '失敗' if failure == 403 else '結果不明'
+        assert results == ['成功']*100 + [status]*100 + ['未送信']
+        assert page.is_visible('#recovery') and page.is_hidden('#send')
+        assert '未登録と確認できた曲だけ' in page.inner_text('#recovery')
+        assert bool(page.evaluate("sessionStorage.getItem('chappy.pending')")) == (failure == 503)
+        layout()
+        assert not errors, errors
+        page.close()
+        print('PASS partial', failure)
+        return
     first = page.locator('#rows article').first
     first.locator('input').first.fill('DUSTCELL - Other')
     assert not first.locator('input[type=radio]').count()
@@ -81,6 +108,19 @@ def check(browser, width, append):
         page.select_option('#lists',ID)
     else:
         page.fill('#name','test')
+    if append:
+        for scenario in ['snapshot', 'items']:
+            page.click('#check')
+            page.wait_for_selector('#summary')
+            page.wait_for_selector('#ack:enabled')
+            page.check('#ack')
+            change = scenario
+            page.click('#send')
+            page.wait_for_selector('#notice:has-text("登録先が変更")')
+            assert not writes
+            change = None
+            page.click('#back')
+            page.wait_for_selector('#review')
     page.click('#check')
     page.wait_for_selector('#summary')
     layout()
@@ -106,4 +146,6 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path='/usr/bin/chromium')
     check(browser,1280,False)
     check(browser,360,True)
+    check(browser,360,True,403)
+    check(browser,1280,True,503)
     browser.close()

@@ -40,17 +40,31 @@ export async function begin(store, draft) {
   );
 }
 export function consume(store, params) {
-  const data = store.getItem(key);
-  store.removeItem(key);
-  const saved = JSON.parse(data);
+  let saved;
+  try {
+    const data = store.getItem(key);
+    store.removeItem(key);
+    if (data === null) return {};
+    saved = JSON.parse(data);
+  } catch {
+    return { invalid: true };
+  }
+  if (!Number.isSafeInteger(saved?.time)) return { invalid: true };
+  const age = Date.now() - saved.time;
+  const nonce = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{43}$/.test(v);
   if (
-    !saved ||
-    !Number.isFinite(saved.time) ||
-    Date.now() - saved.time > 600000 ||
-    !saved.state ||
-    !saved.verifier
+    age < 0 ||
+    age > 600000 ||
+    !nonce(saved.state) ||
+    !nonce(saved.verifier) ||
+    !saved.draft ||
+    typeof saved.draft !== "object" ||
+    Array.isArray(saved.draft) ||
+    !Object.entries(saved.draft).every(([field, value]) =>
+      ["raw", "name", "description"].includes(field) && typeof value === "string"
+    )
   )
-    return {};
+    return { invalid: true };
   const code = params.get("code");
   const valid =
     code &&

@@ -5,6 +5,7 @@
 [リファレンス](https://developer.spotify.com/personal/documentation/web-api/reference)に基づく提供契約（基点 https://api.spotify.com/v1）。
 
 - GET /me で本人ID、GET /me/playlists で一覧。owner.idと比較する。
+- [GET /tracks/{id}](https://developer.spotify.com/personal/documentation/web-api/reference/get-track) は外部レビューでPersonal tier公式リファレンスへの掲載を確認済み。URL・URIから抽出したIDに使用。
 - GET /search はtype=track、artistとtrack、limit=5。best_match不要。
 - POST /me/playlists はname、description、public。
 - GET /playlists/{id}/items はitems内のitemを優先。両一覧ともoffsetで続き取得。
@@ -12,4 +13,4 @@
 - [権限](https://developer.spotify.com/personal/documentation/web-api/concepts/scopes)はplaylist-read-private、playlist-modify-private、playlist-modify-public。
 
 ## 当環境での確認範囲
-公式サイトへの接続はプロキシ403。上記は独自確認していない。追加のGET /tracks/{id}は直接入力の照合に使う実装仮定。利用不可なら行を未確定にし、Artist - Titleでの再検索を案内する。実際のID、権限、レスポンス、利用条件と帰属表示要件は公開前に要確認。モックはSpotify疎通の証明にならない。
+公式サイトへの接続はプロキシ403。上記は独自確認していない。GET /tracks/{id}を含め、実Client IDでの疎通は未実施。利用不可なら行を未確定にし、Artist - Titleでの再検索を案内する。実際のID、権限、レスポンス、利用条件と帰属表示要件は公開前に要確認。モックはSpotify疎通の証明にならない。
