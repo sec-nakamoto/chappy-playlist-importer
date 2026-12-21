@@ -1,3 +1,4 @@
+import { durationLabel } from "../src/match.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parse, match, prepare } from "../src/core.js";
@@ -223,4 +224,81 @@ test("FR-11 同じISRCでも曲名の版表記が矛盾したら保留", () => {
     assess([single, { ...original, name: "Song (Remix)" }]).pick,
     null,
   );
+});
+
+function metadata(track, artistId, duration_ms) {
+  return { ...track, artists: [{ name: "Artist", id: artistId }], duration_ms };
+}
+const artistA = "a".repeat(22);
+const artistB = "b".repeat(22);
+const albumCut = metadata(original, artistA, 180000);
+
+test("FR-07 同名の別IDは全モードで保留。欠損候補が混ざっても検出", () => {
+  const other = metadata(single, artistB, 180000);
+  for (const mode of ["strict", "recommended", "free"]) {
+    const result = assess([albumCut, song(7), other], mode, undefined, {
+      bestId: other.id,
+    });
+    assert.equal(result.pick, null);
+    assert.match(result.reason, /Spotify ID/);
+  }
+});
+
+test("FR-07 指定アルバムで別ID・異なる長さの候補を絞れる", () => {
+  const other = metadata(single, artistB, 240000);
+  assert.equal(
+    assess([albumCut, other], "recommended", "Artist - Song | Record").pick,
+    albumCut,
+  );
+  assert.equal(
+    assess(
+      [albumCut, { ...other, album: original.album }],
+      "free",
+      "Artist - Song | Record",
+    ).pick,
+    null,
+  );
+});
+
+for (const shared of [true, false]) {
+  test("FR-07 再生時間差を優先 " + (shared ? "同一ISRC" : "ISRC欠損"), () => {
+    const lp = shared ? original : song(1);
+    const hit = shared ? single : song(2, "single", "Song");
+    const items = [
+      metadata(hit, artistA, 210000),
+      metadata(lp, artistA, 180000),
+    ];
+    for (const mode of ["strict", "recommended", "free"]) {
+      const result = assess(items, mode, undefined, { bestId: hit.id });
+      assert.equal(result.pick, null);
+      assert.match(result.reason, /再生時間/);
+    }
+  });
+}
+
+test("FR-07 同一IDで長さが近いシングルを優先、10秒差から保留", () => {
+  for (const ms of [180000, 180500, 189999]) {
+    const cut = metadata(single, artistA, ms);
+    assert.equal(assess([albumCut, cut]).pick, cut);
+  }
+  assert.equal(
+    assess([albumCut, metadata(single, artistA, 190000)]).pick,
+    null,
+  );
+});
+
+test("FR-07 欠損値は矛盾にも一致の証拠にも使わない", () => {
+  assert.equal(assess([original, single]).pick, single);
+  assert.equal(assess([albumCut, single]).pick, single);
+  assert.equal(assess([song(1), song(2)]).pick, null);
+  const long = metadata(single, undefined, 220000);
+  assert.equal(assess([long, song(4), albumCut]).pick, null);
+});
+
+test("候補の再生時間は分:秒。欠損と不正値は非表示", () => {
+  for (const ms of [undefined, null, 0, -1, NaN, Infinity, "10000"]) {
+    assert.equal(durationLabel({ duration_ms: ms }), "");
+  }
+  assert.equal(durationLabel({ duration_ms: 59999 }), "0:59");
+  assert.equal(durationLabel({ duration_ms: 3601000 }), "60:01");
 });

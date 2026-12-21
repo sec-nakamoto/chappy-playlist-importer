@@ -31,6 +31,19 @@ const isrc = (t) => {
     ? value.toUpperCase()
     : null;
 };
+const durationConflictMs = 10_000;
+function durationMs(t) {
+  const ms = t.duration_ms;
+  return Number.isSafeInteger(ms) && ms > 0 ? ms : null;
+}
+
+export function durationLabel(t) {
+  const ms = durationMs(t);
+  if (ms === null) return "";
+  const seconds = Math.floor(ms / 1000);
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
 function release(t) {
   const type = t.album?.album_type;
   if (type === "single") return norm(t.album.name) === norm(t.name) ? 4 : 3;
@@ -114,6 +127,22 @@ export function match(row, page, mode = "strict") {
     );
   if (exact.some((c) => c.t.artists.length !== 1))
     return manual("複数名義を確認してください");
+  // Only explicit input may narrow this set before checking for conflicts.
+  const artistIds = new Set();
+  const durations = [];
+  for (const { t } of exact) {
+    const id = t.artists[0].id;
+    if (typeof id === "string" && id.trim()) artistIds.add(id.trim());
+    const ms = durationMs(t);
+    if (ms !== null) durations.push(ms);
+  }
+  if (artistIds.size > 1)
+    return manual("同名のアーティストでSpotify IDが異なります");
+  if (
+    durations.length >= 2 &&
+    Math.max(...durations) - Math.min(...durations) >= durationConflictMs
+  )
+    return manual("候補の再生時間に10秒以上の差があります");
   const usable = exact.filter((c) => c.versionOK);
   if (!usable.length) return manual("指定と異なる版の可能性があります");
   const reasons = ["曲名・アーティスト一致"];

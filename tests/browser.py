@@ -189,7 +189,7 @@ def accounts(browser):
                         for key,pid in ids.items()],total=2))
                 if url.path == '/v1/search':
                     searches.append(user)
-                    single = dict(TRACK, id='b'*22, uri='spotify:track:'+'b'*22,
+                    single = dict(TRACK, duration_ms=185999, id='b'*22, uri='spotify:track:'+'b'*22,
                                   album=dict(name='CULT',album_type='single'))
                     return r.fulfill(json=dict(tracks=dict(items=[TRACK,single],total=2)))
         errors.append(url.path)
@@ -209,6 +209,8 @@ def accounts(browser):
         page.wait_for_selector('#notice:has-text("照合が終了")')
         assert page.input_value('#auto') == 'recommended'
         assert 'CULT ・ CULT' in page.locator('#rows label:has(input:checked)').inner_text()
+        assert '3:05' in page.locator('#rows label:has(input:checked)').inner_text()
+        assert '3:05' not in page.locator('#rows label:has(input:not(:checked))').inner_text()
         assert 'シングル優先' in page.inner_text('#rows')
         page.click('#approve')
         page.select_option('#auto','strict')

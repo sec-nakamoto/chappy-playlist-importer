@@ -1,3 +1,4 @@
+import { durationLabel } from "./match.js";
 import { parse, prepare, submit, match } from "./core.js";
 import { session, redirect, begin, consume } from "./auth.js";
 import { client, search, owned, existing, profile } from "./spotify.js";
@@ -227,9 +228,10 @@ function render(row) {
         row.reason = why.textContent = "手動で指定した候補";
         updateStats();
       };
+      const duration = durationLabel(t);
       label.append(
         radio,
-        " " + trackName(t) + " ",
+        " " + trackName(t) + (duration ? " ・ " + duration : "") + " ",
         link("track", t.id, "Spotify"),
       );
       box.append(label);
