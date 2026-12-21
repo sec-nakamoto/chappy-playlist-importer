@@ -26,13 +26,16 @@
             /></svg
           >CHAPPY
         </div>
-        <button id="login">Spotify に接続</button>
+        <div class="identity">
+          <strong id="account"></strong
+          ><button id="login" disabled>Spotify に接続</button>
+        </div>
       </div>
     </header>
     <main class="wrap">
       <section class="hero">
         <div>
-          <small>PLAYLIST IMPORTER</small>
+          <small>PLAYLIST IMPORTER　v1.1</small>
           <h1>選んだ曲を、<br />プレイリストに<span>。</span></h1>
           <p>曲のリストを貼り付けて、Spotify にまとめて登録。</p>
         </div>
@@ -59,9 +62,18 @@
             <button class="text" id="sample">サンプルを入力</button>
           </div>
           <p>
-            1行に1曲ずつ、アーティスト名 - 曲名、Spotify の楽曲URL または URI
-            を入力してください。
+            1行に1曲ずつ、アーティスト名 - 曲名（任意で末尾に「 |
+            アルバム名」）、Spotify の楽曲URL または URI を入力してください。
           </p>
+          <div id="strategy">
+            <label for="auto">自動選択モード</label>
+            <select id="auto">
+              <option value="strict">厳密モード</option>
+              <option selected value="recommended">おすすめモード</option>
+              <option value="free">おまかせモード</option>
+            </select>
+            <p id="hint"></p>
+          </div>
           <textarea
             id="raw"
             rows="7"
@@ -80,7 +92,18 @@
             ・リンクから曲を確認できます。検索欄の変更は元の入力に影響しません。
             検索候補は最大5件です。目的の曲がない場合は、アーティスト名や曲名に正式名称・バージョン名を入れて再検索してください。
           </p>
+          <div id="settings"></div>
+          <p>
+            モード変更時は手動選択と除外を保ち、自動判定を更新して承認を解除します。
+          </p>
+          <output id="stats"></output>
+          <button id="approve">自動選択を一括承認</button>
           <div id="rows"></div>
+          <p id="approvalNote" hidden>
+            登録内容の確認に進む前に、<a href="#approve"
+              >一覧上部で自動選択を承認</a
+            >してください。
+          </p>
           <h2>登録先</h2>
           <select id="mode" aria-label="登録先">
             <option value="new">新規プレイリスト</option>
@@ -109,6 +132,7 @@
         </section>
         <section hidden id="summary">
           <h2 id="heading"></h2>
+          <strong id="recipient"></strong>
           <p id="destination"></p>
           <div id="recovery" hidden>
             <strong>再登録の前に</strong>
@@ -116,8 +140,13 @@
             <ul>
               <li>成功：登録済みです。再送しないでください。</li>
               <li>失敗：原因を解消してから再送できます。</li>
-              <li>結果不明：Spotify で末尾と曲順を確認し、未登録と確認できた曲だけ再送してください。</li>
-              <li>未送信：まだ送っていません。前の曲の登録状況を確認後に送信できます。</li>
+              <li>
+                結果不明：Spotify
+                で末尾と曲順を確認し、未登録と確認できた曲だけ再送してください。
+              </li>
+              <li>
+                未送信：まだ送っていません。前の曲の登録状況を確認後に送信できます。
+              </li>
             </ul>
           </div>
           <div id="results"></div>

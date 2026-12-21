@@ -337,3 +337,64 @@ footer {
 [hidden] {
   display: none !important;
 }
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+#account {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent);
+}
+#login {
+  flex: none;
+}
+#strategy {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 16px;
+  align-items: center;
+}
+#strategy select {
+  margin: 0;
+}
+#hint {
+  grid-column: 1/-1;
+  font-size: 14px;
+}
+#stats {
+  display: block;
+  margin: 14px 0;
+}
+#approve {
+  margin-bottom: 20px;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#recipient {
+  color: var(--accent);
+}
+@media (max-width: 600px) {
+  header .bar {
+    height: auto;
+    min-height: 68px;
+    padding: 10px 0;
+  }
+  .identity {
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  #account {
+    max-width: 43vw;
+    font-size: 13px;
+  }
+  #strategy {
+    display: block;
+  }
+}

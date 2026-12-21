@@ -60,8 +60,10 @@ export function consume(store, params) {
     !saved.draft ||
     typeof saved.draft !== "object" ||
     Array.isArray(saved.draft) ||
-    !Object.entries(saved.draft).every(([field, value]) =>
-      ["raw", "name", "description"].includes(field) && typeof value === "string"
+    !Object.entries(saved.draft).every(
+      ([field, value]) =>
+        ["raw", "name", "description", "owner", "strategy"].includes(field) &&
+        typeof value === "string",
     )
   )
     return { invalid: true };

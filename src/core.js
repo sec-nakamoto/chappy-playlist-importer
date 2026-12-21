@@ -1,5 +1,4 @@
-export const validId = (id) =>
-  typeof id === "string" && /^[a-zA-Z0-9]{22}$/.test(id);
+import { validId } from "./match.js";
 export function parse(text) {
   return text
     .split(/\r\n?|\n/)
@@ -10,17 +9,23 @@ export function parse(text) {
         raw.match(
           /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/(\w+)\/?(?:[?#]\S*)?$/,
         )?.[1];
-      const [artist, ...titles] = raw.split(/\s+-\s+/);
-      const title = titles.join(" - ");
+      // Only spaced separators are structural. Escape literal separators as \| and \-.
+      const [song, ...albums] = raw.split(/\s+\|\s+/);
+      const [artist, ...titles] = song.split(/\s+-\s+/);
+      const unescapeField = (value) => value.replace(/\\([|-])/g, "$1");
+      const title = unescapeField(titles.join(" - "));
+      const album = unescapeField(albums.join(" | "));
       const valid =
         validId(id) || (!!title && !/^(spotify:|https?:)/i.test(raw));
       return {
         line: i + 1,
         raw,
         id,
-        artist,
+        artist: unescapeField(artist),
+        album,
         title,
-        ambiguous: titles.length > 1,
+        ambiguous: titles.length > 1 || albums.length > 1,
+        multipleAlbums: albums.length > 1,
         valid,
         status: valid ? "未検索" : "形式エラー",
         choices: [],
@@ -29,43 +34,7 @@ export function parse(text) {
     .filter((r) => r.raw);
 }
 
-const norm = (s) =>
-  s.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
-export function match(row, page) {
-  const score = (t) =>
-    2 * Number(norm(t.name) === norm(row.title)) +
-    Number(t.artists.some((a) => norm(a.name) === norm(row.artist)));
-  const choices = page.items
-    .filter(
-      (t) =>
-        t &&
-        validId(t.id) &&
-        t.uri === "spotify:track:" + t.id &&
-        t.type === "track" &&
-        !t.is_local &&
-        t.is_playable !== false &&
-        !t.restrictions &&
-        t.name &&
-        t.artists?.length &&
-        (!row.id || row.id === t.id),
-    )
-    .sort((a, b) => score(b) - score(a));
-  const top = choices[0];
-  const exact =
-    !row.id &&
-    top &&
-    !row.ambiguous &&
-    !page.next &&
-    page.total === page.items.length &&
-    top.artists.length === 1 &&
-    score(top) === 3 &&
-    (!choices[1] || score(choices[1]) < 3);
-  return {
-    choices,
-    pick: exact ? top : null,
-    status: exact ? "完全一致" : top ? "候補あり" : "未検出",
-  };
-}
+export { match, validId } from "./match.js";
 
 export function prepare(rows, existing, allow) {
   const seen = new Set(existing);
