@@ -30,7 +30,14 @@ export function client(
           },
           body: JSON.stringify(body),
         });
-        data = await response.json().catch(() => null);
+        if (response.status === 403) {
+          const text = await response.text();
+          try {
+            data = JSON.parse(text);
+          } catch {
+            data = { message: text };
+          }
+        } else data = await response.json().catch(() => null);
       } catch {
         if (body || attempt >= 2)
           throw failure("通信エラー。接続を確認してください");
@@ -73,8 +80,34 @@ export function client(
         blockedUntil = 0;
         continue;
       }
-      if (s === 403)
+      if (s === 403) {
+        const reason = data?.error?.reason ?? data?.reason;
+        const message =
+          data?.error?.message ??
+          data?.message ??
+          (typeof data?.error === "string" ? data.error : "");
+        if (
+          [
+            "USER_NOT_REGISTERED",
+            "USER_NOT_WHITELISTED",
+            "USER_NOT_ALLOWLISTED",
+          ].includes(reason) ||
+          /user (?:may not be|is not|not) (?:registered|approved|white[- ]?listed|allow[- ]?listed)/i.test(
+            message,
+          )
+        )
+          throw failure(
+            "このSpotifyアカウントは、アプリの利用者として登録されていない可能性があります。アプリ管理者にお問い合わせください。",
+            true,
+            true,
+          );
         throw failure("権限とアプリの利用条件を確認してください", true, true);
+      }
+      if (s === 400)
+        throw Object.assign(
+          failure("検索条件またはリクエストを確認してください", true),
+          { status: s },
+        );
       throw failure(
         "Spotify API エラー（" + s + "）",
         s >= 400 && s < 500 && s !== 408,
@@ -86,16 +119,46 @@ function failure(message, rejected = false, stop = false) {
   return Object.assign(Error(message), { rejected, stop });
 }
 
-export async function search(api, row) {
+export async function search(api, row, mode = "strict") {
+  let page;
   if (row.id) {
-    const track = await api("/tracks/" + row.id);
-    return match(row, { items: [track], total: 1 });
+    page = { items: [await api("/tracks/" + row.id)], total: 1 };
+  } else {
+    const q =
+      "artist:" +
+      row.artist +
+      " track:" +
+      row.title +
+      (row.album ? " album:" + row.album : "");
+    const path =
+      "/search?" + new URLSearchParams({ type: "track", q, limit: 5 });
+    let res;
+    try {
+      res = await api(path + "&best_match=true");
+    } catch (error) {
+      if (error.status !== 400) throw error;
+      res = await api(path);
+    }
+    const best = res.best_match ?? res.tracks.best_match;
+    const hit = Array.isArray(best) ? best[0] : (best?.items?.[0] ?? best);
+    const bestId =
+      typeof hit === "string"
+        ? hit
+        : (hit?.id ?? hit?.item?.id ?? hit?.track?.id);
+    page = { ...res.tracks, bestId: validId(bestId) ? bestId : null };
   }
-  const q = "artist:" + row.artist + " track:" + row.title;
-  const res = await api(
-    "/search?" + new URLSearchParams({ type: "track", q, limit: 5 }),
-  );
-  return match(row, res.tracks);
+  return { page, ...match(row, page, mode) };
+}
+
+export async function profile(api) {
+  const me = await api("/me");
+  if (typeof me.id !== "string" || !me.id.trim())
+    throw Error("本人確認ができません");
+  return {
+    id: me.id,
+    name:
+      (typeof me.display_name === "string" && me.display_name.trim()) || me.id,
+  };
 }
 
 async function pages(api, path) {
@@ -112,8 +175,8 @@ async function pages(api, path) {
     }
   }
 }
-export async function owned(api) {
-  const me = await api("/me");
+export async function owned(api, account) {
+  const me = account ?? (await profile(api));
   if (typeof me.id !== "string" || !me.id) throw Error("本人確認ができません");
   return (await pages(api, "/me/playlists")).filter(
     (p) =>
